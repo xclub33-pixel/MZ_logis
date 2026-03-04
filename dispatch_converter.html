@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>배차관리 자동화 시스템</title>
+    <!-- SheetJS 라이브러리 -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-color: #0f172a;
+            --card-bg: rgba(15, 23, 42, 0.7);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent: #ec4899;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #020617 0%, #1e1b4b 50%, #0f172a 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            overflow: hidden;
+        }
+
+        /* Dynamic background elements */
+        .bg-circle-1 {
+            position: absolute;
+            top: -10%;
+            left: -10%;
+            width: 40vw;
+            height: 40vw;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, rgba(0, 0, 0, 0) 70%);
+            border-radius: 50%;
+            z-index: 0;
+            animation: pulse 8s ease-in-out infinite alternate;
+        }
+
+        .bg-circle-2 {
+            position: absolute;
+            bottom: -20%;
+            right: -10%;
+            width: 50vw;
+            height: 50vw;
+            background: radial-gradient(circle, rgba(236, 72, 153, 0.15) 0%, rgba(0, 0, 0, 0) 70%);
+            border-radius: 50%;
+            z-index: 0;
+            animation: pulse 10s ease-in-out infinite alternate-reverse;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                opacity: 0.5;
+            }
+
+            100% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+        }
+
+        .container {
+            background: var(--card-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            border-left: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            padding: 3rem 3rem 2rem 3rem;
+            width: 100%;
+            max-width: 600px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4), inset 0 0 20px rgba(99, 102, 241, 0.1);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            z-index: 10;
+            margin-top: 50px;
+        }
+
+        .container:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 40px 70px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(99, 102, 241, 0.2);
+            border-color: rgba(99, 102, 241, 0.4);
+        }
+
+        .truck-illustration {
+            position: absolute;
+            top: -120px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 220px;
+            filter: drop-shadow(0 20px 25px rgba(0, 0, 0, 0.6));
+            animation: floatTruck 4s ease-in-out infinite;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        @keyframes floatTruck {
+            0% {
+                transform: translate(-50%, 0) rotate(0deg);
+            }
+
+            50% {
+                transform: translate(-50%, -15px) rotate(2deg);
+            }
+
+            100% {
+                transform: translate(-50%, 0) rotate(0deg);
+            }
+        }
+
+        h1 {
+            font-size: 2.3rem;
+            font-weight: 900;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #818cf8, #c084fc, #f472b6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+            text-shadow: 0 4px 20px rgba(139, 92, 246, 0.3);
+            letter-spacing: -1px;
+        }
+
+        p.subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            margin-bottom: 2.5rem;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .upload-area {
+            border: 2px dashed rgba(99, 102, 241, 0.4);
+            border-radius: 16px;
+            padding: 3.5rem 2rem;
+            text-align: center;
+            background: rgba(30, 41, 59, 0.6);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(236, 72, 153, 0.05) 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .upload-area:hover,
+        .upload-area.dragover {
+            border-color: #c084fc;
+            transform: scale(1.02);
+            box-shadow: 0 0 30px rgba(139, 92, 246, 0.2) inset;
+        }
+
+        .upload-area:hover::before,
+        .upload-area.dragover::before {
+            opacity: 1;
+        }
+
+        .upload-icon {
+            font-size: 3.5rem;
+            color: #818cf8;
+            margin-bottom: 1.2rem;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            z-index: 2;
+        }
+
+        .upload-area:hover .upload-icon {
+            transform: scale(1.15) translateY(-5px);
+            color: #c084fc;
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+            position: relative;
+            z-index: 2;
+        }
+
+        .upload-subtext {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            position: relative;
+            z-index: 2;
+        }
+
+        #fileInput {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .button-group {
+            margin-top: 2rem;
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 1rem;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, var(--primary), #8b5cf6);
+            color: white;
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.5);
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, #8b5cf6, #ec4899);
+            opacity: 0;
+            z-index: -1;
+            transition: opacity 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 15px 25px -5px rgba(236, 72, 153, 0.6);
+        }
+
+        .btn-primary:hover::before {
+            opacity: 1;
+        }
+
+        .btn-primary:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .status-message {
+            margin-top: 1rem;
+            text-align: center;
+            font-size: 0.95rem;
+            font-weight: 500;
+            min-height: 24px;
+        }
+
+        .success {
+            color: #10b981;
+        }
+
+        .error {
+            color: #ef4444;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Background animations -->
+    <div class="bg-circle-1"></div>
+    <div class="bg-circle-2"></div>
+
+    <div class="container">
+        <!-- Floating MZ LOGIS Truck Illustration -->
+        <img src="mz_logis_truck.png" alt="MZ LOGIS Truck" class="truck-illustration">
+
+        <h1>MZ LOGIS 배차관리 시스템</h1>
+        <p class="subtitle">배차표 엑셀을 업로드하면 스마트하게 ERP 양식으로 자동 변환합니다.</p>
+
+        <div class="upload-area" id="dropZone">
+            <div class="upload-icon">📄</div>
+            <div class="upload-text">배차표 파일 업로드</div>
+            <div class="upload-subtext">클릭하거나 파일을 드래그 & 드롭 하세요. (xlsx, xls)</div>
+            <input type="file" id="fileInput" accept=".xlsx, .xls">
+        </div>
+
+        <!-- maxVehicles input removed as per user request (fixed to 59 rows) -->
+
+        <div class="button-group">
+            <button class="btn btn-primary" id="downloadBtn" disabled>
+                <div class="spinner" id="spinner"></div>
+                <span>변환 및 다운로드</span>
+            </button>
+        </div>
+
+        <div id="statusMessage" class="status-message"></div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        const spinner = document.getElementById('spinner');
+
+        let processedWorkbook = null;
+
+        // Drag and Drop Effects
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.add('dragover'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.remove('dragover'), false);
+        });
+
+        dropZone.addEventListener('drop', handleDrop, false);
+        fileInput.addEventListener('change', handleFileSelect, false);
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) processFile(files[0]);
+        }
+
+        function handleFileSelect(e) {
+            if (e.target.files.length > 0) processFile(e.target.files[0]);
+        }
+
+        function showStatus(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.className = 'status-message ' + type;
+        }
+
+        function processFile(file) {
+            showStatus("파일을 읽는 중입니다...", "");
+            downloadBtn.disabled = true;
+            spinner.style.display = "block";
+
+            const reader = new FileReader();
+
+            reader.onload = function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    // header: "A" 옵션을 주면 셀 객체가 { "A": 값, "B": 값, ... } 형태로 반환됩니다.
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: "A", defval: "" });
+
+                    // 1. 고정된 열 매핑 (B열 -> A, C열 -> B, D열 -> C, E열 -> D, F열 -> E)
+                    let timeMap = {
+                        "B": "A",
+                        "C": "B",
+                        "D": "C",
+                        "E": "D",
+                        "F": "E"
+                    };
+
+                    // 2. Parse Vehicles Map
+                    let vehicleShiftMap = {}; // Example: "01호" -> "A"
+
+                    // 전체 행을 순회하면서 호차 정보를 추출
+                    for (let i = 0; i < jsonData.length; i++) {
+                        const row = jsonData[i];
+                        if (!row) continue;
+
+                        for (const colLetter in timeMap) {
+                            const shiftCode = timeMap[colLetter];
+                            const cellStr = String(row[colLetter] || "");
+
+                            // "/" (슬래시) 앞부분에 있는 차량 번호들만 추출하기 위한 처리
+                            const vehiclePart = cellStr.split('/')[0];
+
+                            // 1~3자리 숫자 추출 (띄어쓰기나 쉼표 등으로 구분된 모든 숫자)
+                            const regex = /\b(\d{1,3})\b(?!:)/g;
+                            let match;
+
+                            while ((match = regex.exec(vehiclePart)) !== null) {
+                                let numStr = match[1];
+                                // 시간에 쓰인 숫자(11, 12 등)나 시간 형식 제외를 위해 1~99 사이의 일반 배차 번호만 취급 (필요시 조절)
+                                if (parseInt(numStr, 10) > 0 && parseInt(numStr, 10) < 100) {
+                                    let formattedHo = numStr.padStart(2, '0') + "호";
+                                    vehicleShiftMap[formattedHo] = shiftCode;
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Generate Output Data Matrix
+                    const outHeaders = ["순번", "[I]", "센터.코드", "센터.센터명", "차량번호", "차량명", "차종", "차주성명", "차주연락처", "운전자명", "운전자연락처", "운행여부", "차량구분", "중지여부", "순서(Text)"];
+                    const outData = [outHeaders];
+
+                    // Generate list for 01호 ~ 53호
+                    for (let v = 1; v <= 53; v++) {
+                        let hoStr = String(v).padStart(2, '0') + "호";
+                        let shift = vehicleShiftMap[hoStr] || "";
+
+                        let row = [
+                            v,                // 순번
+                            "",               // [I]
+                            "C003",           // 센터.코드
+                            "덕평1센터",      // 센터.센터명
+                            hoStr,            // 차량번호
+                            hoStr,            // 차량명
+                            "",               // 차종
+                            "",               // 차주성명
+                            "",               // 차주연락처
+                            "",               // 운전자명
+                            "",               // 운전자연락처
+                            "TRUE",           // 운행여부
+                            shift,            // 차량구분 (A, B, C, D)
+                            "N",              // 중지여부
+                            "0"               // 순서(Text)
+                        ];
+                        outData.push(row);
+                    }
+
+                    // 하단 6개 고정값 (강원, 광주, 김해, 왜관, 익산, 제주)
+                    const fixedRegions = ["강원", "광주", "김해", "왜관", "익산", "제주"];
+                    fixedRegions.forEach((region, index) => {
+                        let row = [
+                            53 + index + 1,  // 순번 (54 ~ 59)
+                            "",
+                            "C003",
+                            "덕평1센터",
+                            region,          // 차량번호 위치에 지역명
+                            region,          // 차량명 위치에 지역명
+                            "",              // 차종
+                            "",
+                            "",
+                            "",
+                            "",
+                            "TRUE",
+                            "지방",          // 차량구분
+                            "N",
+                            "0"
+                        ];
+                        outData.push(row);
+                    });
+
+                    // Create new Workbook
+                    const newWs = XLSX.utils.aoa_to_sheet(outData);
+                    const newWb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(newWb, newWs, "배차관리 자동업로드");
+
+                    processedWorkbook = newWb;
+
+                    showStatus("변환 성공! 다운로드 버튼을 클릭하세요.", "success");
+                    downloadBtn.disabled = false;
+                    spinner.style.display = "none";
+                    document.querySelector('.upload-text').textContent = file.name;
+
+                } catch (error) {
+                    console.error(error);
+                    showStatus("파일 처리 중 에러가 발생했습니다.", "error");
+                    spinner.style.display = "none";
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            if (processedWorkbook) {
+                try {
+                    XLSX.writeFile(processedWorkbook, "배차관리_가공파일_" + new Date().getTime() + ".xlsx");
+                    showStatus("다운로드 완료!", "success");
+                } catch (e) {
+                    console.error(e);
+                    showStatus("다운로드 중 에러가 발생했습니다.", "error");
+                }
+            }
+        });
+
+    </script>
+</body>
+
+</html>
